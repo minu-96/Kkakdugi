@@ -17,7 +17,7 @@
     // 반응은 하나씩 켜고 끌 수 있다 (시험 메뉴)
     const on = { stop: true, squash: true, stretch: true, swell: true, guide: true, ring: true, shake: true, dots: true, blink: true, dark: true };
     let calm = false;                             // 흔들림 줄이기 (멈춤 메뉴)
-    let fx, foot = 0;                             // foot: 처음 화면 아래의 단추가 차지하는 높이
+    let fx, foot = 0, head = 64;                  // foot: 아래 단추가 차지하는 높이, head: 위에 비울 높이
 
     function reset() { fx = { time: fx ? fx.time : 0, freeze: 0, shake: 0, blink: 0, dark: 0, squash: null, stretch: null, rings: [], ghosts: [], haze: [], trail: [], removed: 0 }; }
     reset();
@@ -28,7 +28,7 @@
       canvas.width = Math.round(L.w * dpr); canvas.height = Math.round(L.h * dpr);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       const style = root.getComputedStyle(safe), top = parseFloat(style.paddingTop) || 0, bottom = (parseFloat(style.paddingBottom) || 0) + foot;
-      const hud = top + (foot ? 96 : 64);        // 처음 화면에 단추가 있으면 제목 자리도 비움
+      const hud = top + head;
       L.cell = Math.min((L.w - 30) / V.w, (L.h - hud - bottom - 16) / V.h, 40);
       const spare = L.h - hud - bottom - L.cell * V.h;
       L.ox = (L.w - L.cell * V.w) / 2;
@@ -112,11 +112,11 @@
       }
     }
 
-    // 깍두기. 귀퉁이 셋이 목숨: 잃을 때마다 하나씩 닳음
+    // 깍두기. 귀퉁이 셋이 목숨: 잃을 때마다 하나씩 닳음. 도움으로 다섯이면 넷째 귀퉁이와 가운데까지
     function cube(x, y, lives, scale) {
       const h = S(V.r) * 0.98 * (scale || 1), worn = h * 0.85, sharp = 2;
       const radius = (i) => (lives > i ? sharp : worn);
-      const radii = [radius(0), radius(1), worn * 0 + sharp + h * 0.25, radius(2)];   // 왼위, 오위, 오아(늘 그대로), 왼아
+      const radii = [radius(0), radius(1), lives > 3 ? sharp : sharp + h * 0.25, radius(2)];   // 왼위, 오위, 오아, 왼아
       const shape = () => { g.beginPath(); g.roundRect(x - h, y - h, h * 2, h * 2, radii); };
       shape(); g.fillStyle = COLOR.cube; g.fill();
       g.save(); shape(); g.clip();
@@ -124,7 +124,7 @@
       g.fillStyle = COLOR.radish; g.fillRect(x - h * 0.45, y - h * 0.5, h * 0.3, h * 0.2); g.fillRect(x + h * 0.15, y + h * 0.05, h * 0.36, h * 0.2);
       g.restore();
       shape(); g.lineWidth = 3; g.strokeStyle = COLOR.ink; g.stroke();
-      for (const [i, cx, cy] of [[0, -1, -1], [1, 1, -1], [2, -1, 1]]) if (lives > i) disc(x + cx * h * 0.68, y + cy * h * 0.68, h * 0.14, COLOR.white);
+      for (const [i, cx, cy] of [[0, -1, -1], [1, 1, -1], [2, -1, 1], [3, 1, 1], [4, 0, 0]]) if (lives > i) disc(x + cx * h * 0.68, y + cy * h * 0.68, h * 0.14, COLOR.white);
     }
 
     // 개미. 상태는 규칙의 것을 읽기만 한다. 벼를 때는 색이 아니라 자세가 바뀐다
@@ -149,13 +149,13 @@
       if (a.k === "불") { g.strokeStyle = "#ffd24a"; g.lineWidth = 2; g.beginPath(); g.moveTo(-r * 0.95, -r * 0.1); g.lineTo(-r * 0.55, r * 0.18); g.lineTo(-r * 0.3, -r * 0.14); g.stroke(); }
       g.lineCap = "butt"; g.restore();
     }
-    function ant(a, me) {
+    function ant(a, me, tell) {
       const x = X(a.x), y = Y(a.y), speed = Math.hypot(a.vx, a.vy);
       let ang = speed > 0.2 ? Math.atan2(a.vy, a.vx) : Math.atan2(me.y - a.y, me.x - a.x);
       const pose = { walk: a.st === "걷기" };
       if (a.st === "벼름" || a.st === "덮침") ang = Math.atan2(a.dy, a.dx);
       if (a.st === "벼름") {                          // 덮칠 쪽으로 옅은 줄, 방향이 굳으면 짙어짐
-        const locked = a.c <= V.tell * 0.35, far = S(V.lunge * V.lungeT), from = S(a.r * 1.3);
+        const locked = a.c <= tell * 0.35, far = S(V.lunge * V.lungeT), from = S(a.r * 1.3);
         g.setLineDash(locked ? [] : [8, 5]); g.strokeStyle = locked ? "#1f0a02" : "#1f0a02a6"; g.lineWidth = locked ? 5 : 4;
         g.beginPath(); g.moveTo(x + Math.cos(ang) * from, y + Math.sin(ang) * from); g.lineTo(x + Math.cos(ang) * (from + far), y + Math.sin(ang) * (from + far)); g.stroke(); g.setLineDash([]);
         pose.crouch = 1;
@@ -388,6 +388,17 @@
       if (k < 0.8) move();
     }
 
+    // 진 자리 지도 (시험 메뉴): 진 자리에 점, 몇 초째인지 숫자
+    const DEATH = { 물림: "#1a0f08", 떨어짐: "#2f6fed", 불: "#ff7a00" };
+    function deaths(list) {
+      g.font = "bold 12px system-ui, sans-serif"; g.textBaseline = "middle"; g.lineJoin = "round";
+      for (const d of list) {
+        const x = X(d.x), y = Y(d.y);
+        disc(x, y, 8, COLOR.white); disc(x, y, 6, DEATH[d.why] || COLOR.gray);
+        g.lineWidth = 3; g.strokeStyle = COLOR.ink; g.strokeText(String(Math.round(d.t)), x + 11, y); g.fillStyle = COLOR.white; g.fillText(String(Math.round(d.t)), x + 11, y);
+      }
+    }
+
     // scene: { s, aim, guess, drag, idle, total(방의 개미 수), guide(점선을 보일지), lost({why, x, y, ant}),
     //          jar(처음 화면의 통), road({n, t}), burner, passer({k, t}), hint(초), home(초) }
     function draw(scene) {
@@ -400,9 +411,9 @@
       for (const o of fx.trail) { g.globalAlpha = o.left * 0.4; disc(X(o.x), Y(o.y), S(0.22), "#7a3218"); g.globalAlpha = 1; }
       things(s);
       const bold = (a) => a.st === "벼름" || a.st === "덮침";
-      for (const a of s.ants) if (!bold(a)) ant(a, s.me);
+      for (const a of s.ants) if (!bold(a)) ant(a, s.me, s.tell || V.tell);
       if (scene.aim) pullLine(s, scene.aim);
-      for (const a of s.ants) if (bold(a)) ant(a, s.me);
+      for (const a of s.ants) if (bold(a)) ant(a, s.me, s.tell || V.tell);
       if (scene.hint != null && !scene.aim) hintLine(s, scene.hint);
       if (scene.home != null) home(s, scene.home);
       else if (!scene.lost) { me(s, scene.aim); stuckAnts(s); }
@@ -410,6 +421,7 @@
       if (scene.aim) { if (s.stuck.length && scene.guide && on.guide) throwGuide(s, scene.aim); aimDots(s, scene.aim, scene.guess); }
       g.restore();
       if (scene.total) left(s, scene.total);
+      if (scene.deaths) deaths(scene.deaths);
       if (scene.passer) passer(scene.passer);
       if (scene.jar) jar(L.w - 36, Math.max(30, L.oy - 46), 40);
       if (scene.road) road(scene.road);
@@ -424,7 +436,7 @@
     }
 
     resize();
-    return { layout: L, on, resize, reserve: (px) => { if (px !== foot) { foot = px; resize(); } }, reset, react, tick, draw, frozen: () => fx.freeze > 0, calm: (yes) => { calm = yes; if (yes) fx.shake = 0; } };
+    return { layout: L, on, resize, reserve: (px, top = 64) => { if (px !== foot || top !== head) { foot = px; head = top; resize(); } }, reset, react, tick, draw, frozen: () => fx.freeze > 0, calm: (yes) => { calm = yes; if (yes) fx.shake = 0; } };
   }
   root.KD.view = { create, COLOR };
 })(this);

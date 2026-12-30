@@ -54,7 +54,8 @@ async function launch(problems) {
   const drag = async (x0, y0, x1, y1) => { await press(x0, y0); await move(x0, y0, x1, y1); await sleep(50); await lift(); };
   // 글자가 같은 보이는 단추를 눌렀다 뗌
   const tap = async (label) => {
-    const at = await run(`(() => { const b = [...document.querySelectorAll("button")].find((b) => (b.textContent.trim() === ${JSON.stringify(label)} || b.getAttribute("aria-label") === ${JSON.stringify(label)}) && b.offsetParent); if (!b) return null; b.scrollIntoView({ block: "nearest" }); const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    // 같은 글의 단추가 여럿이면 다른 것에 가리지 않고 맨 위에 있는 것
+    const at = await run(`(() => { for (const b of document.querySelectorAll("button")) { if (!b.offsetParent || (b.textContent.trim() !== ${JSON.stringify(label)} && b.getAttribute("aria-label") !== ${JSON.stringify(label)})) continue; b.scrollIntoView({ block: "nearest" }); const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (b.contains(document.elementFromPoint(x, y))) return [x, y]; } return null; })()`);
     if (!at) throw new Error(`단추가 없음: ${label}`);
     await press(at[0], at[1]); await lift(); await sleep(120);
   };

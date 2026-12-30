@@ -12,6 +12,8 @@
     return out.length ? Object.fromEntries(out.map((k) => [k, V[k]])) : null;
   }
 
+  const flags = { safe: false, deaths: false };          // 안 다침, 진 자리 지도
+
   const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 
   // view: 반응 스위치. more: 다음 명세서가 더하는 줄들
@@ -50,11 +52,13 @@
     return ({ el, toggle }) => {
       const { ROOMS, RULES } = root.KD.data;
       const press = (text, what) => { const b = el("button", { type: "button", textContent: text }); b.addEventListener("click", what); return b; };
+      const flag = (key) => toggle(T[key], () => flags[key], (to) => { flags[key] = to; });
       return [
+        el("div", { className: "row" }, flag("safe"), flag("deaths")),
         el("div", { className: "row" }, ...RULES.map((name) => toggle(name, () => rule.get() === name, () => rule.set(name)))),
         el("div", { className: "row" }, press(T.toy, () => go(0)), ...ROOMS.map((r, i) => press(`${i + 1} ${r.name}`, () => go(i + 1)))),
       ];
     };
   }
-  root.KD.dev = { mount, changed, rooms };
+  root.KD.dev = { mount, changed, rooms, flags };
 })(this);

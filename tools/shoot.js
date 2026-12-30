@@ -1,4 +1,4 @@
-// index.html을 열어 확인하고 기준 화면을 찍는다: node tools/shoot.js (모두) 또는 node tools/shoot.js DEV-002(빈 식탁) | DEV-004(열두 방의 흐름)
+// index.html을 열어 확인하고 기준 화면을 찍는다: node tools/shoot.js (모두) 또는 node tools/shoot.js DEV-002(빈 식탁) | DEV-004(열두 방의 흐름) | DEV-005(도움과 지도)
 // 390×844(휴대폰), 375×667(9:16), 1280×800(컴퓨터)에서 콘솔 오류와 넘침을 보고, 손가락으로 당겨 본다
 "use strict";
 const os = require("node:os");
@@ -8,7 +8,7 @@ const { launch } = require("./chrome.js");
 const root = path.join(__dirname, "..");
 const PAGE = `file://${path.join(root, "index.html")}`;
 const only = process.argv[2];
-let doc = only || "DEV-004";
+let doc = only || "DEV-005";
 const look = (name) => path.join(root, "docs/look", `${name}_${doc}_after.jpg`);
 const tmp = (name) => path.join(process.env.SHOTS || os.tmpdir(), `${name}.jpg`);
 const problems = [], notes = [];
@@ -18,8 +18,10 @@ const check = (ok, what) => { if (!ok) problems.push(what); };
   const c = await launch(problems);
   const me = () => c.run("({ x: KD.app.state().me.x, y: KD.app.state().me.y })");
   try {
-    if (only !== "DEV-002") await require("./shoot-flow.js")({ c, PAGE, look, tmp, check, problems, notes });
-    if (only === "DEV-004") return;
+    const tools = { c, PAGE, look, tmp, check, problems, notes };
+    if (only !== "DEV-002" && only !== "DEV-005") await require("./shoot-flow.js")(tools);
+    if (only !== "DEV-002" && only !== "DEV-004") await require("./shoot-help.js")(tools);
+    if (only === "DEV-004" || only === "DEV-005") return;
     // 빈 식탁. 전부 돌릴 때는 기준 화면(S1)만 DEV-004 이름으로 다시 찍는다
     for (const [w, h, phone] of [[390, 844, true], [375, 667, true], [1280, 800, false]]) {
       await c.size(w, h, phone);

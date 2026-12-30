@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
   const { data, rules, record, text, view: views, input: inputs, dev } = root.KD;
-  const { FEEL, INPUT, ROOMS, TOY, END, RULE } = data;
+  const { FEEL, INPUT, ROOMS, TOY, END, RULE, HELP } = data;
   const canvas = document.getElementById("table"), ui = document.getElementById("ui");
   const view = views.create(canvas);
   const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -16,6 +16,7 @@
   // mode: toy(처음 화면, 빈 식탁) | map(방 고르기) | room | end(끝 화면). rule은 시험 메뉴에서만 바뀐다
   const devRun = params.has("dev"), plain = !devRun && !params.has("toy");
   let mode = "toy", room = 0, rule = RULE, s = rules.start(TOY, rule), cur = null, hintT = 0, homeT = 0;
+  let offer = false, applied = "";                       // offer: 도움 셋을 아래에 보임. applied: 이 판에 쓴 목숨·벼름 도움
   let paused = false, lost = null, ended = 0, intro = 0, leaving = null;
   let buffered = null, acc = 0, last = null, idle = 0, touched = false, guess = null, guessKey = "";
 
@@ -45,7 +46,26 @@
   const pauseButton = button("", () => pause(true), { className: "pausebtn", hidden: true });
   pauseButton.setAttribute("aria-label", text.pauseButton);
 
+  // 도움 셋. 멈춤 메뉴와, 같은 방에서 세 번 진 뒤의 아래쪽
+  const HELPS = ["slow", "lives", "tell"], helpRows = [];
+  const rulesHelp = () => `${!!rec.data.help.lives} ${!!rec.data.help.tell}`;
+  function helpRow() {
+    const buttons = HELPS.map((name) => button(text.help[name], () => toggleHelp(name)));
+    const row = el("div", { className: "helps" }, ...buttons);
+    row.paint = () => buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(!!rec.data.help[HELPS[i]])));
+    helpRows.push(row);
+    return row;
+  }
+  const paintHelps = () => helpRows.forEach((row) => row.paint());
+  function toggleHelp(name) {
+    rec.data.help[name] = !rec.data.help[name]; rec.save(); paintHelps();
+    if (!paused) applyHelp();
+  }
+  // 목숨과 벼름은 다음 시도부터. 아직 한 번도 안 튕긴 판은 시작 전으로 보고 새로 연다
+  function applyHelp() { if (mode === "room" && cur && !s.end && !cur.flicks.length && applied !== rulesHelp()) enter(room, false); }
+
   // 멈춤 메뉴
+  const menuHelps = helpRow();
   const calmButton = button(text.calm, () => { rec.data.calm = !rec.data.calm; rec.save(); view.calm(rec.data.calm); paintMenu(); });
   const copyButton = button(text.copy, copyRecord);
   const noSave = el("p", { textContent: text.nosave });
@@ -54,7 +74,7 @@
   picture.innerHTML = picturing();
   const menu = el("div", { className: "menu", hidden: true }, picture,
     button(text.resume, () => pause(false)), button(text.restart, () => { quit(); enter(room); }), button(text.rooms, () => { quit(); showMap(); }),
-    calmButton, copyButton, copyWhat, noSave);
+    calmButton, menuHelps, copyButton, copyWhat, noSave);
   function paintMenu() {
     calmButton.setAttribute("aria-pressed", String(rec.data.calm));
     noSave.hidden = rec.saves;
@@ -82,6 +102,7 @@
       const done = rec.data.cleared.includes(n);
       cells[n].disabled = !done && n !== next;
       cells[n].classList.toggle("done", done);
+      cells[n].classList.toggle("clean", rec.data.clean.includes(n));       // 고춧가루 하나
       cells[n].classList.toggle("next", n === next);
     }
     (at ? cells[at] : origin).append(me);
@@ -98,11 +119,15 @@
   const clearedText = el("h1", { textContent: text.cleared }), againButton = button(text.again, () => enter(1));
   const endScreen = el("div", { className: "end", hidden: true }, clearedText, againButton);
 
-  ui.append(startScreen, introText, lostText, pauseButton, menu, map, endScreen);
+  const offerBox = el("div", { className: "offer", hidden: true }, helpRow());
+  paintHelps();
+  ui.append(startScreen, offerBox, introText, lostText, pauseButton, menu, map, endScreen);
 
   function placeText() {
     // 처음 화면에 단추가 있으면 그만큼 식탁을 줄여 겹치지 않게
-    view.reserve(mode === "toy" && !goRow.hidden ? footBox.offsetHeight + 32 : 0);
+    if (mode === "toy" && !goRow.hidden) view.reserve(footBox.offsetHeight + 32, 96);
+    else if (!offerBox.hidden) view.reserve(offerBox.offsetHeight + 68);     // 진 까닭 글의 자리까지
+    else view.reserve(0);
     const top = Math.max(8, view.layout.oy - 96);     // 식탁 위쪽. 멈출 자리를 가리지 않게
     title.style.top = `${top}px`;
     pull.style.top = `${top + 48}px`;
@@ -114,10 +139,10 @@
   // ── 흐름 ──
   function fresh(next) {
     mode = next; paused = false; lost = null; ended = 0; leaving = null; buffered = null; guessKey = ""; acc = 0; intro = 0; hintT = 0;
-    input.cancel(); view.reset();
+    input.cancel(); view.reset(); offerBox.style.visibility = "";
     startScreen.hidden = next !== "toy"; map.hidden = next !== "map"; endScreen.hidden = next !== "end"; menu.hidden = true;
     pauseButton.hidden = next !== "room" || room === 1;    // 첫 방에는 멈춤 단추도 없음
-    introText.hidden = true; lostText.hidden = true;
+    introText.hidden = true; lostText.hidden = true; offerBox.hidden = !(next === "room" && offer);
     placeText();
   }
   function showToy() { quit(); goRow.hidden = !plain || !rec.data.cleared.length; room = 0; s = rules.start(TOY, rule); fresh("toy"); touched = false; idle = 0; }
@@ -125,20 +150,23 @@
   function showEnd() { cur = null; room = 0; s = rules.start(END, rule); homeT = 0; fresh("end"); againButton.hidden = true; }
   // entering: 방에 들어설 때만 이름을 보인다. 다시 할 때는 바로
   function enter(n, entering = true) {
-    room = n; s = rules.start(ROOMS[n - 1], rule); cur = rec.open(n, rule, dev.changed()); fresh("room");
+    room = n; s = rules.start(ROOMS[n - 1], rule, rec.data.help); cur = rec.open(n, rule, dev.changed(), rec.data.help); applied = rulesHelp();
+    offer = rec.losses(n) >= HELP.after; fresh("room");
     if (entering) { intro = FEEL.intro; introText.textContent = `${n} ${ROOMS[n - 1].name}`; introText.hidden = false; }
   }
   function quit() { if (mode === "room" && cur) rec.close(cur, s, "그만"); cur = null; }
   function pause(yes) {
     if (mode !== "room" || s.end) return;
-    paused = yes; menu.hidden = !yes; pauseButton.hidden = yes || room === 1; input.cancel(); buffered = null;
+    paused = yes; menu.hidden = !yes; offerBox.style.visibility = yes ? "hidden" : ""; pauseButton.hidden = yes || room === 1; input.cancel(); buffered = null;
     if (yes) { copyButton.textContent = text.copy; menu.querySelector(".copybox")?.remove(); paintMenu(); }
+    else applyHelp();
   }
 
   function finish() {
     ended = s.end === "이김" ? FEEL.won : FEEL.lost;
+    const unhurt = !!cur && cur.at === null;
     rec.close(cur, s, s.end); cur = null;
-    if (s.end === "이김" && !devRun) rec.clear(room);       // 방을 이길 때 저장
+    if (s.end === "이김" && !devRun) { rec.clear(room); if (unhurt) rec.clean(room); }     // 방을 이길 때 저장
     pauseButton.hidden = true; input.cancel();
     if (s.end === "짐") { lostText.textContent = text.lost[s.why]; lostText.hidden = false; }
   }
@@ -197,6 +225,10 @@
     s.ev.length = 0;
   }
   function step() {
+    if (devRun) {                               // 시험 메뉴의 '안 다침'
+      s.invincible = dev.flags.safe;
+      if (s.invincible && cur) cur.dev = { ...cur.dev, invincible: 1 };
+    }
     rules.step(s);
     handle();
     if (buffered) {
@@ -216,7 +248,12 @@
     if (mode === "map" || paused) return;
     if (mode === "end") { homeT += dt; if (homeT >= FEEL.home) againButton.hidden = false; return; }
     if (view.frozen()) acc = 0;
-    else { acc += dt; while (acc >= rules.DT && !s.end) { step(); acc -= rules.DT; if (view.frozen()) { acc = 0; break; } } }
+    else {
+      // 겨누는 동안 느리게: 당기는 동안만 시간이 천천히 간다
+      const slow = mode === "room" && rec.data.help.slow && !s.end && input.aim();
+      if (slow && cur) cur.help = { ...cur.help, slow: true };
+      acc += slow ? dt * HELP.slow : dt; while (acc >= rules.DT && !s.end) { step(); acc -= rules.DT; if (view.frozen()) { acc = 0; break; } }
+    }
     if (intro > 0 && (intro -= dt) <= 0) introText.hidden = true;
     if (mode === "room" && s.end) {
       if (!ended) finish();
@@ -252,6 +289,8 @@
       passer: mode === "room" && s.end === "이김" && (room === 6 || room === 8) ? { k: room === 6 ? "병정" : "불", t: 1 - Math.max(0, ended) / FEEL.won } : null,
       hint: mode === "room" && room === 1 && hintT >= FEEL.hint ? hintT - FEEL.hint : null,
       home: mode === "end" ? homeT : null,
+      deaths: mode === "room" && devRun && dev.flags.deaths
+        ? rec.data.attempts.filter((a) => a.room === room && a.result === "짐" && a.at).map((a) => ({ x: a.at[0], y: a.at[1], why: a.why, t: a.t })) : null,
     });
     requestAnimationFrame(frame);
   }

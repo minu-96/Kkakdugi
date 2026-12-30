@@ -54,6 +54,9 @@
     buffer: 0.25,                              // 미끄러지는 동안 놓으면, 이 안에 멈출 때 나감(초)
   };
 
+  // 도움 셋 (RISK-04). after: 같은 방에서 이만큼 지면 보여 줌
+  const HELP = { slow: 0.5, lives: 5, tell: 1.2, after: 3 };
+
   // 반응의 값 (TELL-03)
   const FEEL = {
     stick: 0.05, big: 0.08, hurt: 0.1,         // 멈칫(초)
@@ -69,7 +72,7 @@
     home: 0.8,                                 // 끝 화면에서 통에 들어가는 시간
   };
 
-  const data = { V, ANT, THING, ROOMS, TOY, END, RULE, RULES, INPUT, FEEL };
+  const data = { V, ANT, THING, ROOMS, TOY, END, RULE, RULES, INPUT, FEEL, HELP };
   if (typeof module !== "undefined" && module.exports) module.exports = data;
   else (root.KD = root.KD || {}).data = data;
 })(this);

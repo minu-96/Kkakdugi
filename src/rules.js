@@ -1,5 +1,6 @@
 // 규칙. 화면을 모른다. docs/balance/sim/kkakdugi-sim.js의 start, flick, step과 한 걸음씩 같아야 한다
-// 더한 것은 셈에 끼지 않는 것뿐: ev(화면이 반응할 자리), n(걸음 번호), toy(빈 식탁), invincible(시험 메뉴)
+// 더한 것: ev(화면이 반응할 자리), n(걸음 번호), toy(빈 식탁), invincible(시험 메뉴).
+// 도움은 목숨 수와 벼름 시간만 바꾼다. 도움을 끄면 받은 코드와 같다
 (function (root) {
   "use strict";
   const node = typeof module !== "undefined" && module.exports;
@@ -7,8 +8,9 @@
   const { V, ANT, THING } = D;
   const DT = 1 / 60;
 
-  function start(room, rule) {
-    const s = { rule, t: 0, n: 0, lives: V.lives, safe: 0, end: null, why: null, rim: room.rim || "", home: room.me, toy: !!room.toy, invincible: false,
+  // help: {lives, tell} 가운데 켠 것
+  function start(room, rule, help) {
+    const s = { rule, t: 0, n: 0, lives: help && help.lives ? D.HELP.lives : V.lives, tell: help && help.tell ? D.HELP.tell : null, safe: 0, end: null, why: null, rim: room.rim || "", home: room.me, toy: !!room.toy, invincible: false,
       me: { x: room.me[0], y: room.me[1], vx: 0, vy: 0, r: V.r, m: 1 }, stuck: [], ants: [], things: [], log: {}, ev: [] };
     for (const [k, x, y] of room.ants) s.ants.push({ k, x, y, vx: 0, vy: 0, r: ANT[k].r, m: ANT[k].m, st: "걷기", c: 0, dx: 0, dy: 0, fresh: 0 });
     for (const [k, x, y] of room.things || []) s.things.push({ k, x, y, x0: x, y0: y, back: 0, vx: 0, vy: 0, r: THING[k].r, m: THING[k].m || 0, on: true });
@@ -89,8 +91,8 @@
           }
         }
         const u = Math.hypot(ux, uy) || 1; a.vx = ux / u * A.v; a.vy = uy / u * A.v;
-        if (d < V.see + (a.r - 0.36)) { a.st = "벼름"; a.c = V.tell; a.dx = dx / d; a.dy = dy / d; a.vx = a.vy = 0; }
-      } else if (a.st === "벼름") { a.vx = a.vy = 0; a.c -= DT; if (a.c > V.tell * 0.35) { a.dx = dx / d; a.dy = dy / d; } if (a.c <= 0) { a.st = "덮침"; a.c = V.lungeT; } }
+        if (d < V.see + (a.r - 0.36)) { a.st = "벼름"; a.c = s.tell || V.tell; a.dx = dx / d; a.dy = dy / d; a.vx = a.vy = 0; }
+      } else if (a.st === "벼름") { a.vx = a.vy = 0; a.c -= DT; if (a.c > (s.tell || V.tell) * 0.35) { a.dx = dx / d; a.dy = dy / d; } if (a.c <= 0) { a.st = "덮침"; a.c = V.lungeT; } }
       else if (a.st === "덮침") { a.vx = a.dx * V.lunge; a.vy = a.dy * V.lunge; a.c -= DT; if (a.c <= 0) { a.st = "쉼"; a.c = A.rest || V.rest; a.vx = a.vy = 0; } }
       else { a.vx = a.vy = 0; a.c -= DT; if (a.c <= 0) a.st = "걷기"; }
     }
