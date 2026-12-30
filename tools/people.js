@@ -9,12 +9,19 @@ const Record = require("../src/record.js");
 const root = path.resolve(__dirname, "..");
 const play = path.join(root, "docs/balance/play"), target = path.join(root, "docs/balance/난이도.md");
 
-const rows = [];
-for (const name of fs.readdirSync(play).sort()) {
+const records = fs.readdirSync(play).sort().map((name) => {
   const text = fs.readFileSync(path.join(play, name), "utf8");
   let saved;
   try { saved = JSON.parse(text); } catch { saved = JSON.parse(text.split("\n")[0]); }
-  const table = Record.table(saved.attempts.filter((a) => a.rule === Data.RULE));
+  return saved.attempts.map((a) => JSON.stringify(a));
+});
+// 같은 사람이 이어서 낸 기록은 앞의 것이 뒤의 것의 앞부분이 된다. 그때는 긴 것 하나만 센다
+const prefix = (a, b) => a.length <= b.length && a.every((x, i) => x === b[i]);
+const mine = records.filter((a, i) => !records.some((b, j) => i !== j && prefix(a, b) && (a.length < b.length || j > i)));
+
+const rows = [];
+for (const attempts of mine) {
+  const table = Record.table(attempts.map((a) => JSON.parse(a)).filter((a) => a.rule === Data.RULE));
   if (table) rows.push(...table.split("\n").slice(2));
 }
 const before = fs.readFileSync(target, "utf8").split("\n## 해 본 사람")[0].trimEnd();
