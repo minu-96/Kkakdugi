@@ -10,13 +10,14 @@ const PAGE = `file://${path.join(root, "index.html")}`;
 const doc = process.argv[2] || "DEV-002";
 const look = (name) => path.join(root, "docs/look", `${name}_${doc}_after.jpg`);
 const tmp = (name) => path.join(process.env.SHOTS || os.tmpdir(), `${name}.jpg`);
-const problems = [];
+const problems = [], notes = [];
 const check = (ok, what) => { if (!ok) problems.push(what); };
 
 (async () => {
   const c = await launch(problems);
   const me = () => c.run("({ x: KD.app.state().me.x, y: KD.app.state().me.y })");
   try {
+    if (doc === "DEV-003") { await c.size(390, 844, true); await require("./shoot-gate.js")({ c, PAGE, look, tmp, check, problems, notes }); return; }
     for (const [w, h, phone] of [[390, 844, true], [375, 667, true], [1280, 800, false]]) {
       await c.size(w, h, phone);
       await c.open(`${PAGE}?toy`);
@@ -67,7 +68,8 @@ const check = (ok, what) => { if (!ok) problems.push(what); };
     check(await c.run("KD.app.view.on.shake") === false, "흔들림이 안 꺼짐");
   } finally {
     await c.close();
+    if (notes.length) console.log(notes.join("\n"));
+    console.log(problems.length ? `문제 ${problems.length}개\n- ${problems.join("\n- ")}` : "문제 0개");
+    process.exitCode = problems.length ? 1 : 0;
   }
-  console.log(problems.length ? `문제 ${problems.length}개\n- ${problems.join("\n- ")}` : "문제 0개");
-  process.exit(problems.length ? 1 : 0);
 })();

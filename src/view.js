@@ -15,10 +15,11 @@
     document.body.appendChild(safe);
     const L = { w: 0, h: 0, cell: 36, ox: 0, oy: 0 };
     // 반응은 하나씩 켜고 끌 수 있다 (시험 메뉴)
-    const on = { stop: true, squash: true, stretch: true, ring: true, shake: true, dots: true, blink: true, dark: true };
+    const on = { stop: true, squash: true, stretch: true, swell: true, guide: true, ring: true, shake: true, dots: true, blink: true, dark: true };
+    let calm = false;                             // 흔들림 줄이기 (멈춤 메뉴)
     let fx;
 
-    function reset() { fx = { time: 0, freeze: 0, shake: 0, blink: 0, dark: 0, squash: null, stretch: null, rings: [], ghosts: [], haze: [], trail: [] }; }
+    function reset() { fx = { time: fx ? fx.time : 0, freeze: 0, shake: 0, blink: 0, dark: 0, squash: null, stretch: null, rings: [], ghosts: [], haze: [], trail: [], removed: 0 }; }
     reset();
 
     function resize() {
@@ -126,6 +127,92 @@
       for (const [i, cx, cy] of [[0, -1, -1], [1, 1, -1], [2, -1, 1]]) if (lives > i) disc(x + cx * h * 0.68, y + cy * h * 0.68, h * 0.14, COLOR.white);
     }
 
+    // 개미. 상태는 규칙의 것을 읽기만 한다. 벼를 때는 색이 아니라 자세가 바뀐다
+    const ANT_COLOR = { 일: ["#2a1c16", "#5a463c"], 병정: ["#35291f", "#8d8478"], 불: ["#d5251a", "#ff7a45"] };
+    function antBody(a, ang, pose) {
+      const [dark, light] = ANT_COLOR[a.k], r = S(a.r), walk = pose.walk ? Math.sin(fx.time * 18 + a.r * 40) : 0, crouch = pose.crouch || 0;
+      g.save(); g.rotate(ang); g.scale((pose.stretch || 1) * (1 - 0.3 * crouch), (1 / Math.sqrt(pose.stretch || 1)) * (1 + 0.36 * crouch));
+      g.strokeStyle = COLOR.ink; g.lineWidth = Math.max(2, r * 0.17); g.lineCap = "round";
+      for (const side of [-1, 1]) for (const [i, at] of [[0, -0.45], [1, 0.02], [2, 0.42]]) {
+        const swing = walk * (i % 2 ? -1 : 1) * side * r * 0.18, reach = r * (1.12 - 0.16 * crouch);
+        g.beginPath(); g.moveTo(r * at * 0.5, side * r * 0.2); g.lineTo(r * at + swing, side * r * 0.72); g.lineTo(r * at * 1.6 + swing, side * reach); g.stroke();
+      }
+      const jaw = 0.2 + 0.85 * crouch, bite = 1 + 0.35 * crouch;
+      for (const side of [-1, 1]) { g.beginPath(); g.moveTo(r * 0.95, side * r * 0.18); g.quadraticCurveTo(r * 1.45 * bite, side * r * jaw * 1.2, r * 1.3 * bite, side * r * jaw * 0.35); g.stroke(); }
+      const part = (x, rx, ry, fill) => { g.beginPath(); g.ellipse(x, 0, rx, ry, 0, 0, TAU); g.fillStyle = fill; g.fill(); g.lineWidth = 1.5; g.strokeStyle = "#f8e6c8aa"; g.stroke(); };
+      part(-r * 0.55, r * 0.62, r * 0.5, dark); part(r * 0.14, r * 0.3, r * 0.27, dark); part(r * 0.68, r * 0.42, r * 0.4, dark);
+      disc(-r * 0.68, -r * 0.16, r * 0.13, light);
+      if (a.k === "병정") {                           // 단단한 등
+        g.beginPath(); g.ellipse(-r * 0.3, 0, r * 0.78, r * 0.68, 0, 0, TAU); g.fillStyle = pose.open ? "#8d847899" : light; g.fill(); g.lineWidth = 3; g.strokeStyle = COLOR.ink; g.stroke();
+        g.beginPath(); g.moveTo(-r * 1.05, 0); g.lineTo(r * 0.45, 0); g.lineWidth = 2; g.stroke();
+      }
+      if (a.k === "불") { g.strokeStyle = "#ffd24a"; g.lineWidth = 2; g.beginPath(); g.moveTo(-r * 0.95, -r * 0.1); g.lineTo(-r * 0.55, r * 0.18); g.lineTo(-r * 0.3, -r * 0.14); g.stroke(); }
+      g.lineCap = "butt"; g.restore();
+    }
+    function ant(a, me) {
+      const x = X(a.x), y = Y(a.y), speed = Math.hypot(a.vx, a.vy);
+      let ang = speed > 0.2 ? Math.atan2(a.vy, a.vx) : Math.atan2(me.y - a.y, me.x - a.x);
+      const pose = { walk: a.st === "걷기" };
+      if (a.st === "벼름" || a.st === "덮침") ang = Math.atan2(a.dy, a.dx);
+      if (a.st === "벼름") {                          // 덮칠 쪽으로 옅은 줄, 방향이 굳으면 짙어짐
+        const locked = a.c <= V.tell * 0.35, far = S(V.lunge * V.lungeT), from = S(a.r * 1.3);
+        g.setLineDash(locked ? [] : [8, 5]); g.strokeStyle = locked ? "#1f0a02" : "#1f0a02a6"; g.lineWidth = locked ? 5 : 4;
+        g.beginPath(); g.moveTo(x + Math.cos(ang) * from, y + Math.sin(ang) * from); g.lineTo(x + Math.cos(ang) * (from + far), y + Math.sin(ang) * (from + far)); g.stroke(); g.setLineDash([]);
+        pose.crouch = 1;
+      }
+      if (a.st === "덮침") pose.stretch = 1.35;
+      if (a.st === "밀림" && speed >= 1) pose.stretch = 1 + Math.min(0.5, speed * 0.05);
+      const breathe = a.st === "쉼" ? 1 + (a.k === "병정" ? 0.12 : 0.05) * Math.sin(fx.time * 12) : 1;
+      pose.open = a.k === "병정" && (a.st === "쉼" || a.st === "밀림");   // 지금은 붙일 수 있음
+      shadow(x, y, S(a.r) * 0.8);
+      g.save(); g.translate(x, y); g.scale(breathe, breathe);
+      if (a.st === "벼름") g.translate(Math.sin(fx.time * 60) * 1.2, 0);
+      antBody(a, ang, pose);
+      g.restore();
+      if (a.st === "쉼" && a.k === "병정") for (const side of [-1, 1]) disc(x + side * S(a.r * 1.1), y - S(a.r * 0.9) + Math.sin(fx.time * 12) * 2, 3.5, "#bfe6ff");
+      if (a.st === "밀림" && speed < 1) for (let i = 0; i < 3; i++) { const t = fx.time * 5 + i * TAU / 3; disc(x + Math.cos(t) * S(a.r), y - S(a.r) + Math.sin(t) * S(a.r * 0.35), 3, "#ffe35a"); }
+    }
+    // 몸에 붙은 개미: 둘레에서 버둥거림
+    function stuckAnts(s) {
+      s.stuck.forEach((a, i) => {
+        const at = i / s.stuck.length * TAU - Math.PI / 2 + Math.sin(fx.time * 9 + i * 2) * 0.12, far = S(V.r * (on.swell ? 1 + 0.08 * s.stuck.length : 1) + a.r * 1.05);
+        g.save(); g.translate(X(s.me.x) + Math.cos(at) * far, Y(s.me.y) + Math.sin(at) * far); g.scale(0.85, 0.85);
+        antBody(a, at + Math.sin(fx.time * 14 + i) * 0.4, { walk: true });
+        g.restore();
+      });
+    }
+    // 남은 개미 점. 숫자는 없다
+    function left(s, total) {
+      const alive = s.ants.length + s.stuck.length, y = L.oy - 26, x0 = L.w / 2 - (total - 1) * 11;
+      for (let i = 0; i < total; i++) {
+        if (i < alive) { disc(x0 + i * 22, y, 8, COLOR.white); disc(x0 + i * 22, y, 5, "#2a1c16"); }
+        else ring(x0 + i * 22, y, 6, "#fff6", 2);
+      }
+    }
+    // 묻은 것이 날아갈 쪽
+    function throwGuide(s, aim) {
+      s.stuck.forEach((a, i) => {
+        const o = aim.ang + Math.PI + (i - (s.stuck.length - 1) / 2) * 0.35;
+        g.setLineDash([4, 7]); g.lineCap = "round";
+        for (const [color, width] of [[COLOR.ink, 6], ["#ffd24a", 3]]) {
+          g.strokeStyle = color; g.lineWidth = width; g.beginPath();
+          g.moveTo(X(s.me.x) + Math.cos(o) * S(0.9), Y(s.me.y) + Math.sin(o) * S(0.9)); g.lineTo(X(s.me.x) + Math.cos(o) * S(3.2), Y(s.me.y) + Math.sin(o) * S(3.2)); g.stroke();
+        }
+        g.setLineDash([]); g.lineCap = "butt";
+      });
+    }
+    // 진 까닭 하나만 크게, 나머지는 흐리게
+    function cause(s, lost) {
+      g.fillStyle = "#0d0a11cc"; g.fillRect(0, 0, L.w, L.h);
+      const room = S(1.3) + 4, x = Math.max(room, Math.min(L.w - room, X(lost.x))), y = Math.max(room, Math.min(L.h - room, Y(lost.y)));
+      ring(x, y, S(1.3), COLOR.white, 4);
+      if (lost.why === "물림") {
+        g.save(); g.translate(X(s.me.x), Y(s.me.y)); g.scale(1.4, 1.4); cube(0, 0, 0); g.restore();
+        if (lost.ant) { g.save(); g.translate(X(lost.ant.x), Y(lost.ant.y)); g.scale(2, 2); antBody(lost.ant, Math.atan2(s.me.y - lost.ant.y, s.me.x - lost.ant.x), { crouch: 1 }); g.restore(); }
+      } else if (lost.why === "불") { THINGS.불(x, y, S(V.fireR * 1.5), fx.time); g.save(); g.translate(x, y); g.rotate(0.5); cube(0, 0, 0); g.restore(); }
+      else { g.save(); g.translate(x, y); g.rotate(0.6); g.scale(1.4, 1.4); cube(0, 0, 0); g.restore(); }
+    }
+
     // 눌림과 늘어남: 한 축을 늘리면 다른 축을 줄인다
     function squashed(x, y, ang, along, draw) {
       g.save(); g.translate(x, y); g.rotate(ang); g.scale(along, 1 / Math.sqrt(along)); g.rotate(-ang); draw(); g.restore();
@@ -138,7 +225,7 @@
       if (fx.squash && on.squash) { ang = fx.squash.ang; along = 1 - 0.3 * (fx.squash.left / 0.14); }
       if (on.blink && fx.blink > 0 && Math.floor(fx.blink * 10) % 2 === 0) g.globalAlpha = 0.3;
       shadow(x, y, S(V.r));
-      squashed(x, y, ang, along, () => cube(0, 0, s.lives));
+      squashed(x, y, ang, along, () => cube(0, 0, s.lives, on.swell ? 1 + 0.08 * s.stuck.length : 1));
       g.globalAlpha = 1;
     }
 
@@ -195,14 +282,22 @@
     // 규칙이 알려 준 일에 반응한다. 멈칫은 가장 긴 것 하나만 (TELL-03 반응의 크기 맞추기)
     function freeze(sec) { if (on.stop) fx.freeze = Math.max(fx.freeze, sec); }
     function react(e, s) {
-      if (e.type === "튕김") { fx.stretch = { ang: e.ang, pow: 0.3 + 0.7 * e.pow, left: 0.18 }; fx.squash = null; }
+      if (e.type === "튕김") { fx.removed = 0; fx.stretch = { ang: e.ang, pow: 0.3 + 0.7 * e.pow, left: 0.18 }; fx.squash = null; }
       else if (e.type === "턱" || e.type === "부딪힘") {
         const ang = e.type === "부딪힘" ? Math.atan2(e.y - s.me.y, e.x - s.me.x) : (s.me.x <= s.me.r + 0.01 || s.me.x >= V.w - s.me.r - 0.01 ? 0 : Math.PI / 2);
         fx.squash = { ang, left: 0.14 }; fx.stretch = null;
       }
-      else if (e.type === "후추") { if (on.ring) fx.rings.push({ x: e.x, y: e.y, r: V.puffR, left: 0.35 }); if (on.shake) fx.shake = FEEL.shake; fx.haze.push({ x: e.x, y: e.y, left: V.back - 1 }); }
-      else if (e.type === "다침") { freeze(FEEL.hurt); fx.blink = FEEL.blink; fx.dark = 0.6; if (on.shake) fx.shake = FEEL.shake; }
+      else if (e.type === "후추") { if (on.ring) fx.rings.push({ x: e.x, y: e.y, r: V.puffR, left: 0.35 }); if (on.shake && !calm) fx.shake = FEEL.shake; fx.haze.push({ x: e.x, y: e.y, left: V.back - 1 }); }
+      else if (e.type === "다침") { freeze(FEEL.hurt); fx.blink = FEEL.blink; fx.dark = 0.6; if (on.shake && !calm) fx.shake = FEEL.shake; }
       else if (e.type === "떨어짐") fx.ghosts.push({ kind: "cube", x: e.x, y: e.y, lives: s.lives, left: 0.4, life: 0.4 });
+      else if (e.type === "묻힘") freeze(FEEL.stick);
+      else if (e.type === "던짐") fx.removed = 0;
+      else if (e.type === "병정에 튕김") fx.squash = { ang: Math.atan2(e.y - s.me.y, e.x - s.me.x), left: 0.14 };
+      else if (e.type === "치움") {
+        const flat = e.how === "눌림";
+        fx.ghosts.push({ kind: "ant", k: e.k, x: e.x, y: e.y, vx: flat ? 0 : e.vx, vy: flat ? 0 : e.vy, flat, left: 0.45, life: 0.45 });
+        if (++fx.removed === FEEL.bigCount) freeze(FEEL.big);
+      }
     }
 
     // 반응의 시간은 화면의 시간으로 흐른다
@@ -218,10 +313,21 @@
 
     function effects() {
       for (const r of fx.rings) { const k = 1 - r.left / 0.35; g.globalAlpha = 1 - k * 0.7; ring(X(r.x), Y(r.y), S(r.r * (0.2 + 0.8 * k)), COLOR.white, 5); g.globalAlpha = 1; }
-      for (const o of fx.ghosts) if (o.kind === "cube") { const k = o.left / o.life; g.globalAlpha = k; cube(X(o.x), Y(o.y), o.lives, k); g.globalAlpha = 1; }
+      for (const o of fx.ghosts) {
+        const k = o.left / o.life;
+        g.globalAlpha = k;
+        if (o.kind === "cube") cube(X(o.x), Y(o.y), o.lives, k);
+        else {
+          const gone = 1 - k, size = o.flat ? 1 : k;
+          g.save(); g.translate(X(o.x + o.vx * gone * 0.12), Y(o.y + o.vy * gone * 0.12)); g.scale(o.flat ? 1.5 : size, o.flat ? 0.45 : size);
+          antBody({ k: o.k, r: root.KD.data.ANT[o.k].r }, o.flat ? 0 : Math.atan2(o.vy, o.vx), {});
+          g.restore();
+        }
+        g.globalAlpha = 1;
+      }
     }
 
-    // scene: { s, aim, guess, drag, idle }
+    // scene: { s, aim, guess, drag, idle, total(방의 개미 수), guide(점선을 보일지), lost({why, x, y, ant}) }
     function draw(scene) {
       const { s } = scene;
       g.fillStyle = COLOR.floor; g.fillRect(0, 0, L.w, L.h);
@@ -230,22 +336,27 @@
       table(s.rim);
       for (const o of fx.trail) { g.globalAlpha = o.left * 0.4; disc(X(o.x), Y(o.y), S(0.22), "#7a3218"); g.globalAlpha = 1; }
       things(s);
+      const bold = (a) => a.st === "벼름" || a.st === "덮침";
+      for (const a of s.ants) if (!bold(a)) ant(a, s.me);
       if (scene.aim) pullLine(s, scene.aim);
-      me(s, scene.aim);
+      for (const a of s.ants) if (bold(a)) ant(a, s.me);
+      if (!scene.lost) { me(s, scene.aim); stuckAnts(s); }
       effects();
-      if (scene.aim) aimDots(s, scene.aim, scene.guess);
+      if (scene.aim) { if (s.stuck.length && scene.guide && on.guide) throwGuide(s, scene.aim); aimDots(s, scene.aim, scene.guess); }
       g.restore();
+      if (scene.total) left(s, scene.total);
       if (on.dark && fx.dark > 0) {
         const grad = g.createRadialGradient(L.w / 2, L.h / 2, L.w * 0.3, L.w / 2, L.h / 2, L.h * 0.62);
         grad.addColorStop(0, "#0000"); grad.addColorStop(1, `rgba(0,0,0,${Math.min(0.75, fx.dark * 1.3)})`);
         g.fillStyle = grad; g.fillRect(0, 0, L.w, L.h);
       }
+      if (scene.lost) cause(s, scene.lost);
       fingers(scene.drag);
       if (scene.idle != null) hint(s, scene.idle);
     }
 
     resize();
-    return { layout: L, on, resize, reset, react, tick, draw, frozen: () => fx.freeze > 0 };
+    return { layout: L, on, resize, reset, react, tick, draw, frozen: () => fx.freeze > 0, calm: (yes) => { calm = yes; if (yes) fx.shake = 0; } };
   }
   root.KD.view = { create, COLOR };
 })(this);

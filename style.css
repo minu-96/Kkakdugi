@@ -19,3 +19,23 @@ button[aria-pressed="true"] { background: #ffb938; }
 .devpanel { position: absolute; left: 8px; right: 8px; top: calc(64px + env(safe-area-inset-top)); max-height: calc(100% - 80px); overflow-y: auto; pointer-events: auto; background: #241d2bf2; border: 2px solid #fff6e855; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; touch-action: pan-y; }
 .devpanel .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .devpanel .name { flex: 1 1 150px; font-size: 16px; }
+
+/* 방 */
+.pausebtn { position: absolute; right: 8px; top: calc(8px + env(safe-area-inset-top)); width: 48px; padding: 0; }
+.pausebtn::before, .pausebtn::after { content: ""; display: inline-block; width: 6px; height: 18px; margin: 0 2px; background: #2b1d12; border-radius: 2px; vertical-align: middle; }
+.intro, .lost { position: absolute; left: 0; right: 0; text-align: center; font-weight: 800; text-shadow: 0 2px 0 #000a, 0 0 8px #000a; }
+.intro { font-size: 24px; }
+.lost { font-size: 32px; }
+
+/* 멈춤 메뉴와 고르는 화면 */
+.menu, .pick { position: absolute; inset: 0; pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px 24px calc(24px + env(safe-area-inset-bottom)); overflow-y: auto; }
+.menu { justify-content: safe center; background: #17131cd9; }
+.menu button { width: 100%; max-width: 300px; min-height: 52px; }
+.menu p { max-width: 300px; text-align: center; font-size: 16px; line-height: 1.45; text-wrap: balance; }
+.pick { justify-content: safe flex-end; background: #17131cf2; }
+.pick .row { display: flex; gap: 12px; width: 100%; max-width: 342px; }
+.pick .row button { flex: 1; font-size: 24px; min-height: 64px; }
+.pick p { min-height: 48px; max-width: 342px; display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.45; margin-bottom: 12px; }
+.pick > button { width: 100%; max-width: 342px; min-height: 56px; }
+.pick .choose { margin-top: 16px; }
+.copybox { width: 100%; max-width: 300px; height: 120px; font-size: 16px; -webkit-user-select: text; user-select: text; }

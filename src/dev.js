@@ -20,11 +20,12 @@
     const panel = el("div", { className: "devpanel", hidden: true });
     const button = el("button", { className: "devbtn", type: "button", textContent: "⚙" });
     button.setAttribute("aria-label", "?dev");
-    button.addEventListener("click", () => { panel.hidden = !panel.hidden; });
+    const paintAll = () => panel.querySelectorAll("button").forEach((x) => x.paint && x.paint());
+    button.addEventListener("click", () => { panel.hidden = !panel.hidden; paintAll(); });
     const toggle = (label, get, set) => {
       const b = el("button", { type: "button", textContent: label });
       const paint = () => b.setAttribute("aria-pressed", String(get()));
-      b.addEventListener("click", () => { set(!get()); panel.querySelectorAll("button").forEach((x) => x.paint && x.paint()); });
+      b.addEventListener("click", () => { set(!get()); paintAll(); });
       b.paint = paint; paint();
       return b;
     };
@@ -44,5 +45,16 @@
     ui.append(button, panel);
     return { panel };
   }
-  root.KD.dev = { mount, changed };
+  // 방 고르기와 규칙 후보 (시험 메뉴에서만 열두 방을 모두 연다)
+  function rooms(go, rule) {
+    return ({ el, toggle }) => {
+      const { ROOMS, RULES } = root.KD.data;
+      const press = (text, what) => { const b = el("button", { type: "button", textContent: text }); b.addEventListener("click", what); return b; };
+      return [
+        el("div", { className: "row" }, ...RULES.map((name) => toggle(name, () => rule.get() === name, () => rule.set(name)))),
+        el("div", { className: "row" }, press(T.toy, () => go(0)), ...ROOMS.map((r, i) => press(`${i + 1} ${r.name}`, () => go(i + 1)))),
+      ];
+    };
+  }
+  root.KD.dev = { mount, changed, rooms };
 })(this);

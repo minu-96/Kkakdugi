@@ -62,6 +62,7 @@
     intro: 1.0,                                // 방 번호와 이름
     idle: 4.0,                                 // 시작 화면에서 손가락 그림이 나오기까지
     guides: 3,                                 // 털 때의 점선을 보여 주는 횟수 (TELL-02)
+    go: 0.6,                                   // 처음 화면에서 튕겨 멈춘 뒤 고르는 화면까지
   };
 
   const data = { V, ANT, THING, ROOMS, TOY, RULES, GATE_ROOMS, INPUT, FEEL };
