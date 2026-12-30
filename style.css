@@ -1,0 +1,21 @@
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #17131c; color: #fff6e8; font-family: system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif; font-size: 16px; word-break: keep-all; }
+#table { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; display: block; }
+#ui { position: fixed; inset: 0; pointer-events: none; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+[hidden] { display: none !important; }
+
+button { pointer-events: auto; font: inherit; font-weight: 700; min-width: 48px; min-height: 48px; padding: 0 16px; color: #2b1d12; background: #fff1d6; border: 3px solid #2b1d12; border-radius: 12px; box-shadow: 0 3px 0 #2b1d12; cursor: pointer; }
+button:active { transform: translateY(2px); box-shadow: 0 1px 0 #2b1d12; }
+button[aria-pressed="true"] { background: #ffb938; }
+
+/* 처음 화면 */
+.start h1 { position: absolute; left: 0; right: 0; text-align: center; font-size: 32px; text-shadow: 0 2px 0 #000a; }
+.start p { position: absolute; left: 12px; right: 12px; text-align: center; text-shadow: 0 1px 0 #000a; }
+.start .pull { font-size: 20px; }
+.start .rule { bottom: calc(24px + env(safe-area-inset-bottom)); font-size: 16px; opacity: .85; }
+
+/* 시험 메뉴 (?dev) */
+.devbtn { position: absolute; left: 8px; top: calc(8px + env(safe-area-inset-top)); padding: 0; width: 48px; font-size: 24px; }
+.devpanel { position: absolute; left: 8px; right: 8px; top: calc(64px + env(safe-area-inset-top)); max-height: calc(100% - 80px); overflow-y: auto; pointer-events: auto; background: #241d2bf2; border: 2px solid #fff6e855; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; touch-action: pan-y; }
+.devpanel .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.devpanel .name { flex: 1 1 150px; font-size: 16px; }

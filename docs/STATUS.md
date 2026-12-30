@@ -50,6 +50,7 @@
 | 문서 | 제목 | 상태 | 기획 | 앞서 끝나야 할 것 |
 |---|---|---|---|---|
 | DEV-001 | 규칙과 방 자료, 시험 | 완료 | PLAY-01, PLAY-02, PLAY-04, RISK-02, RISK-04, SPACE-03, MAKE-02, MAKE-06 | 없음 |
+| DEV-002 | 빈 식탁 | 작업 전 | PLAY-01, PLAY-02, PLAY-04, TELL-01, TELL-02, TELL-03, TELL-06, MAKE-02, MAKE-06 | DEV-001 |
 
 ## 테스트 필요
 
