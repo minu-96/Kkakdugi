@@ -7,7 +7,7 @@
   const KEY = "kkakdugi", VERSION = 1;
 
   function create(storage) {
-    let saved = { v: VERSION, attempts: [], chosen: null, first: null, guides: 0, calm: false, pick: D.RULES[0] };
+    let saved = { v: VERSION, attempts: [], chosen: null, first: null, guides: 0, calm: false, cleared: [] };
     let ok = true;
     try {
       const old = JSON.parse(storage.getItem(KEY) || "null");
@@ -19,6 +19,10 @@
       get data() { return saved; },
       get saves() { return ok; },
       save,
+      // 지난 방. 방을 이길 때 저장한다
+      clear(n) { if (!saved.cleared.includes(n)) { saved.cleared.push(n); save(); } },
+      // 안 지난 첫 방. 모두 지났으면 null
+      next() { const i = D.ROOMS.findIndex((_, k) => !saved.cleared.includes(k + 1)); return i < 0 ? null : i + 1; },
       // 한 번의 시도를 연다. dev는 시험 메뉴로 바꾼 값
       open(room, rule, dev) {
         return { room, rule, dev: dev || undefined, flicks: [], result: null, why: null, at: null, t: 0, n: 0, left: 0, gone: {}, puffs: 0, hidden: 0 };

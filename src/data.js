@@ -45,7 +45,9 @@
 
   // 규칙 후보 (PLAY-02). 화면에는 가, 나, 다로만 보인다
   const RULES = ["밀기", "누르기", "묻히기"];
-  const GATE_ROOMS = [2, 4, 8];                // 재미 관문에서 번갈아 하는 방 번호
+  const RULE = "묻히기";                       // 재미 관문에서 고른 규칙 (2026-12-30)
+  // 끝 화면의 빈 상
+  const END = { name: "끝", toy: true, me: [5, 10], rim: "왼오위아", ants: [], things: [] };
 
   const INPUT = {
     min: 12, max: 120,                         // 당기는 거리(픽셀). 12 아래는 취소, 120에서 가장 셈
@@ -62,10 +64,12 @@
     intro: 1.0,                                // 방 번호와 이름
     idle: 4.0,                                 // 시작 화면에서 손가락 그림이 나오기까지
     guides: 3,                                 // 털 때의 점선을 보여 주는 횟수 (TELL-02)
-    go: 0.6,                                   // 처음 화면에서 튕겨 멈춘 뒤 고르는 화면까지
+    go: 0.6,                                   // 처음 화면에서 튕겨 멈춘 뒤 1번 방까지
+    hint: 8,                                   // 1번 방: 붙은 채 이만큼 있으면 점선이 숨 쉼
+    home: 0.8,                                 // 끝 화면에서 통에 들어가는 시간
   };
 
-  const data = { V, ANT, THING, ROOMS, TOY, RULES, GATE_ROOMS, INPUT, FEEL };
+  const data = { V, ANT, THING, ROOMS, TOY, END, RULE, RULES, INPUT, FEEL };
   if (typeof module !== "undefined" && module.exports) module.exports = data;
   else (root.KD = root.KD || {}).data = data;
 })(this);

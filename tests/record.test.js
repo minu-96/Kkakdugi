@@ -58,3 +58,15 @@ test("다시 열면 저장한 것이 남아 있음", () => {
   assert.equal(again.data.attempts.length, 1);
   assert.equal(again.data.chosen, "누르기");
 });
+
+test("지난 방: 다시 열어도 남고, 안 지난 첫 방이 다음. 지난 방 칸이 없는 옛 저장도 읽음", () => {
+  const store = memory();
+  store.setItem("kkakdugi", JSON.stringify({ v: 1, attempts: [], chosen: "묻히기", calm: true }));
+  const rec = Record.create(store);
+  assert.deepStrictEqual([rec.data.cleared, rec.next(), rec.data.calm], [[], 1, true]);
+  rec.clear(1); rec.clear(2); rec.clear(2);
+  const again = Record.create(store);
+  assert.deepStrictEqual([again.data.cleared, again.next()], [[1, 2], 3]);
+  for (let n = 3; n <= 12; n++) again.clear(n);
+  assert.equal(again.next(), null);
+});

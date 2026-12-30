@@ -17,7 +17,7 @@
     // 반응은 하나씩 켜고 끌 수 있다 (시험 메뉴)
     const on = { stop: true, squash: true, stretch: true, swell: true, guide: true, ring: true, shake: true, dots: true, blink: true, dark: true };
     let calm = false;                             // 흔들림 줄이기 (멈춤 메뉴)
-    let fx;
+    let fx, foot = 0;                             // foot: 처음 화면 아래의 단추가 차지하는 높이
 
     function reset() { fx = { time: fx ? fx.time : 0, freeze: 0, shake: 0, blink: 0, dark: 0, squash: null, stretch: null, rings: [], ghosts: [], haze: [], trail: [], removed: 0 }; }
     reset();
@@ -27,8 +27,8 @@
       L.w = root.innerWidth; L.h = root.innerHeight;
       canvas.width = Math.round(L.w * dpr); canvas.height = Math.round(L.h * dpr);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const style = root.getComputedStyle(safe), top = parseFloat(style.paddingTop) || 0, bottom = parseFloat(style.paddingBottom) || 0;
-      const hud = top + 64;
+      const style = root.getComputedStyle(safe), top = parseFloat(style.paddingTop) || 0, bottom = (parseFloat(style.paddingBottom) || 0) + foot;
+      const hud = top + (foot ? 96 : 64);        // 처음 화면에 단추가 있으면 제목 자리도 비움
       L.cell = Math.min((L.w - 30) / V.w, (L.h - hud - bottom - 16) / V.h, 40);
       const spare = L.h - hud - bottom - L.cell * V.h;
       L.ox = (L.w - L.cell * V.w) / 2;
@@ -223,7 +223,7 @@
       if (aim && on.squash) { ang = aim.ang; along = 1 - 0.22 * aim.pow; }
       if (fx.stretch && on.stretch) { ang = fx.stretch.ang; along = 1 + 0.35 * fx.stretch.pow * (fx.stretch.left / 0.18); }
       if (fx.squash && on.squash) { ang = fx.squash.ang; along = 1 - 0.3 * (fx.squash.left / 0.14); }
-      if (on.blink && fx.blink > 0 && Math.floor(fx.blink * 10) % 2 === 0) g.globalAlpha = 0.3;
+      if (on.blink && fx.blink > 0 && Math.floor(fx.blink * 5) % 2 === 0) g.globalAlpha = 0.3;   // 1초에 2.5번 (3번 아래)
       shadow(x, y, S(V.r));
       squashed(x, y, ang, along, () => cube(0, 0, s.lives, on.swell ? 1 + 0.08 * s.stuck.length : 1));
       g.globalAlpha = 1;
@@ -327,24 +327,92 @@
       }
     }
 
-    // scene: { s, aim, guess, drag, idle, total(방의 개미 수), guide(점선을 보일지), lost({why, x, y, ant}) }
+    // 김치통. 임시 도형
+    function jarBody(x, y, h) {
+      const w = h * 0.92;
+      g.lineWidth = 2.5; g.strokeStyle = COLOR.ink;
+      g.beginPath(); g.moveTo(x - w * 0.3, y - h * 0.3); g.bezierCurveTo(x - w * 0.66, y - h * 0.1, x - w * 0.5, y + h * 0.5, x - w * 0.24, y + h * 0.5);
+      g.lineTo(x + w * 0.24, y + h * 0.5); g.bezierCurveTo(x + w * 0.5, y + h * 0.5, x + w * 0.66, y - h * 0.1, x + w * 0.3, y - h * 0.3); g.closePath();
+      g.fillStyle = "#8a5236"; g.fill(); g.stroke();
+      disc(x, y + h * 0.08, h * 0.13, COLOR.cube);
+    }
+    function jarLid(x, y, h) {
+      const w = h * 0.92;
+      g.lineWidth = 2.5; g.strokeStyle = COLOR.ink;
+      g.beginPath(); g.roundRect(x - w * 0.4, y - h * 0.09, w * 0.8, h * 0.18, h * 0.07); g.fillStyle = "#a9684a"; g.fill(); g.stroke();
+      disc(x, y - h * 0.15, h * 0.07, "#a9684a");
+    }
+    function jar(x, y, h) { jarBody(x, y, h); jarLid(x, y - h * 0.37, h); }
+    // 방 소개 1초: 작은 길에서 한 칸 감. n번 방이면 n-1칸에서 n칸으로
+    function road(path) {
+      const y = L.oy + L.cell * 7.6, gap = Math.min(24, (L.w - 90) / 13), x0 = L.w / 2 - gap * 6.5;
+      g.fillStyle = "#17131ccc"; g.beginPath(); g.roundRect(x0 - 16, y - 18, gap * 13 + 40, 36, 18); g.fill();
+      for (let i = 0; i <= 12; i++) disc(x0 + i * gap, y, i < path.n ? 6 : 4, i < path.n ? "#ffb938" : "#fff6");
+      jar(x0 + 13 * gap + 6, y - 2, 26);
+      const k = Math.min(1, path.t / 0.6), at = path.n - 1 + k * k * (3 - 2 * k);
+      g.fillStyle = COLOR.cube; g.strokeStyle = COLOR.ink; g.lineWidth = 2;
+      g.beginPath(); g.roundRect(x0 + at * gap - 7, y - 7 - Math.sin(k * Math.PI) * 9, 14, 14, 3); g.fill(); g.stroke();
+    }
+    // 4번 방: 식탁 바깥의 꺼진 화구. 다음에 불이 나온다 (규칙과 상관없음)
+    function burner() {
+      const x = X(7.6), y = Y(V.h) + 48, r = Math.min(26, S(0.8));
+      g.fillStyle = "#3a3640"; g.strokeStyle = "#6b6470"; g.lineWidth = 2;
+      g.beginPath(); g.roundRect(x - r * 1.45, y - r * 1.15, r * 2.9, r * 2.3, 6); g.fill(); g.stroke();
+      ring(x, y, r * 0.8, "#17131c", 5); ring(x, y, r * 0.35, "#8b8591", 3);
+      g.strokeStyle = "#a59fae"; g.lineWidth = 4; g.lineCap = "round";
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.beginPath(); g.moveTo(x + dx * r * 0.55, y + dy * r * 0.55); g.lineTo(x + dx * r, y + dy * r); g.stroke(); }
+      g.lineCap = "butt";
+      disc(x - r * 1.05, y + r * 0.75, 3, "#8b8591"); disc(x + r * 1.05, y + r * 0.75, 3, "#8b8591");
+    }
+    // 이긴 0.8초 동안 지나가는 개미: 6번 방은 식탁 아래의 병정, 8번 방은 불판 위의 불개미
+    function passer(p) {
+      const k = p.k, t = p.t;
+      const x = k === "병정" ? -40 + (L.w + 80) * t : X(4.2 + 5.6 * t), y = k === "병정" ? Y(V.h) + 36 : Y(6.5);
+      disc(x, y, S(0.9), k === "병정" ? "#fff6e833" : "#17131c66");       // 바닥과 불판에서 눈에 띄게
+      g.save(); g.translate(x, y); g.scale(1.35, 1.35); antBody({ k, r: root.KD.data.ANT[k].r }, 0, { walk: true }); g.restore();
+    }
+    // 1번 방의 늦은 힌트: 깍두기가 갈 쪽(아래)으로 점선이 숨 쉼. 묻은 개미는 그 반대쪽인 열린 위로 날아감
+    function hintLine(s, t) {
+      const x = X(s.me.x), y = Y(s.me.y), end = Math.min(Y(V.h) - 8, y + S(4));
+      g.globalAlpha = 0.55 + 0.45 * (0.5 - 0.5 * Math.cos(t * 3));
+      for (let at = y + S(1); at <= end; at += 16) { disc(x, at, 6, COLOR.ink); disc(x, at, 4, "#ffd24a"); }
+      g.globalAlpha = 1;
+    }
+    // 끝: 빈 상에서 깍두기가 통에 쏙. 뚜껑은 옆에 놓임
+    function home(s, t) {
+      const jx = X(5), jy = Y(4.6), h = S(3.2), k = Math.min(1, t / FEEL.home);
+      const mouth = jy - h * 0.34, at = (from, to) => from + (to - from) * k;
+      const move = () => cube(at(X(s.me.x), jx), at(Y(s.me.y), mouth) - Math.sin(k * Math.PI) * S(2.6), 3, 1.15);
+      if (k >= 0.8) move();                        // 내려갈 때는 통 뒤로
+      jarBody(jx, jy, h); jarLid(jx + h * 0.72, jy + h * 0.42, h * 0.8);
+      if (k < 0.8) move();
+    }
+
+    // scene: { s, aim, guess, drag, idle, total(방의 개미 수), guide(점선을 보일지), lost({why, x, y, ant}),
+    //          jar(처음 화면의 통), road({n, t}), burner, passer({k, t}), hint(초), home(초) }
     function draw(scene) {
       const { s } = scene;
       g.fillStyle = COLOR.floor; g.fillRect(0, 0, L.w, L.h);
       g.save();
       if (fx.shake > 0) g.translate(Math.sin(fx.time * 90) * 5, Math.cos(fx.time * 70) * 4);
       table(s.rim);
+      if (scene.burner) burner();
       for (const o of fx.trail) { g.globalAlpha = o.left * 0.4; disc(X(o.x), Y(o.y), S(0.22), "#7a3218"); g.globalAlpha = 1; }
       things(s);
       const bold = (a) => a.st === "벼름" || a.st === "덮침";
       for (const a of s.ants) if (!bold(a)) ant(a, s.me);
       if (scene.aim) pullLine(s, scene.aim);
       for (const a of s.ants) if (bold(a)) ant(a, s.me);
-      if (!scene.lost) { me(s, scene.aim); stuckAnts(s); }
+      if (scene.hint != null && !scene.aim) hintLine(s, scene.hint);
+      if (scene.home != null) home(s, scene.home);
+      else if (!scene.lost) { me(s, scene.aim); stuckAnts(s); }
       effects();
       if (scene.aim) { if (s.stuck.length && scene.guide && on.guide) throwGuide(s, scene.aim); aimDots(s, scene.aim, scene.guess); }
       g.restore();
       if (scene.total) left(s, scene.total);
+      if (scene.passer) passer(scene.passer);
+      if (scene.jar) jar(L.w - 36, Math.max(30, L.oy - 46), 40);
+      if (scene.road) road(scene.road);
       if (on.dark && fx.dark > 0) {
         const grad = g.createRadialGradient(L.w / 2, L.h / 2, L.w * 0.3, L.w / 2, L.h / 2, L.h * 0.62);
         grad.addColorStop(0, "#0000"); grad.addColorStop(1, `rgba(0,0,0,${Math.min(0.75, fx.dark * 1.3)})`);
@@ -356,7 +424,7 @@
     }
 
     resize();
-    return { layout: L, on, resize, reset, react, tick, draw, frozen: () => fx.freeze > 0, calm: (yes) => { calm = yes; if (yes) fx.shake = 0; } };
+    return { layout: L, on, resize, reserve: (px) => { if (px !== foot) { foot = px; resize(); } }, reset, react, tick, draw, frozen: () => fx.freeze > 0, calm: (yes) => { calm = yes; if (yes) fx.shake = 0; } };
   }
   root.KD.view = { create, COLOR };
 })(this);
